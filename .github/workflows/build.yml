@@ -74,4 +74,27 @@ jobs:
           name: LiquidCut-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+          
+      - name: Configure Android repositories
+        run: |
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "LiquidCut"
+          include(":app")
+          EOF
+
 
