@@ -6,7 +6,6 @@ on:
   push:
     branches:
       - main
-      - master
 
 permissions:
   contents: read
@@ -25,31 +24,46 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Find and extract project ZIP
+      - name: Extract Android project
         run: |
           sudo apt-get update
           sudo apt-get install -y unzip
 
           ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
-
-          if [ -z "$ZIP" ]; then
-            echo "Project ZIP not found!"
-            exit 1
-          fi
+          test -n "$ZIP" || exit 1
 
           mkdir extracted
           unzip -q "$ZIP" -d extracted
 
           PROJECT_DIR=$(dirname "$(find extracted -name settings.gradle.kts | head -n 1)")
 
-          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/app/build.gradle.kts" ]; then
-            echo "Android project not found!"
-            exit 1
-          fi
+          test -f "$PROJECT_DIR/app/build.gradle.kts" || exit 1
 
           cp -a "$PROJECT_DIR"/. .
 
-      - name: Create root Gradle configuration
+      - name: Configure Gradle repositories
+        run: |
+          cat > settings.gradle.kts <<'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+
+          dependencyResolutionManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+
+          rootProject.name = "LiquidCut"
+          include(":app")
+          EOF
+
+      - name: Configure root Gradle
         run: |
           cat > build.gradle.kts <<'EOF'
           plugins {
@@ -74,27 +88,3 @@ jobs:
           name: LiquidCut-APK
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-          
-      - name: Configure Android repositories
-        run: |
-          cat > settings.gradle.kts <<'EOF'
-          pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
-          }
-
-          dependencyResolutionManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-              }
-          }
-
-          rootProject.name = "LiquidCut"
-          include(":app")
-          EOF
-
-
